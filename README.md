@@ -238,6 +238,7 @@ To stop: `docker compose down`. Your data lives in `./data/` and survives restar
 | `LOCAL_USER_ID` | Fixed user id in local mode — don't change after first run | `00000000-…-000000000001` |
 | `FRIDGE_BIND_HOST` | Normal Compose stack's host interface; unused by the standalone local MCP stack | `127.0.0.1` |
 | `CORS_ORIGINS` | Comma-separated allowed REST origins; does not allow browser-origin local MCP calls | `http://localhost:5173,http://localhost:8080` |
+| `LOCAL_ALLOWED_HOSTS` | Local mode: hostnames the app may be opened under; other hosts and cross-site writes are refused | `localhost,127.0.0.1,::1` |
 | `MCP_ENABLED` | Opt in to the five-tool HTTP MCP server | `false` |
 | `MCP_MODE` | `remote` requires cloud OAuth; `local` is only for the standalone loopback stack | `remote` |
 | `MCP_RESOURCE_URL` | Canonical MCP URL; fixed `http://127.0.0.1:18080/mcp` locally, exact HTTPS URL remotely | — |
