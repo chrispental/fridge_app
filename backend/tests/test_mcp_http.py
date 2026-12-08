@@ -139,7 +139,7 @@ def tool_error(response, text=None):
 
 
 def test_server_uses_standalone_fastmcp_package(http_setup):
-    assert version("fastmcp") == "4.1.0"
+    assert version("fastmcp") == "4.1.2"
     assert type(http_setup.server) is FastMCP
     assert type(http_setup.server).__module__.startswith("fastmcp.")
     assert isinstance(http_setup.server.auth, RemoteAuthProvider)

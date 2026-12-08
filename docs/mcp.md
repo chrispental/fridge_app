@@ -1,7 +1,7 @@
 # MCP: local quickstart and remote setup
 
 Fridge Chef has an **optional MCP resource server** at `/mcp`, built with standalone
-[FastMCP 4.1.0](https://gofastmcp.com/) and its compatible MCP SDK 2.3.0 dependency,
+[FastMCP 4.1.2](https://gofastmcp.com/) and its compatible MCP SDK 2.3.0 dependency,
 both pinned in `backend/requirements.txt`. It uses stateless Streamable HTTP and
 exposes exactly five tools. MCP is disabled by default.
 
