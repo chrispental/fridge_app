@@ -41,7 +41,7 @@ and approval of the exact changes in the app. MCP is disabled by default.
 Run the standalone, isolated stack from this repository:
 
 ```sh
-docker compose -f docker-compose.mcp-local.yml -p fridge-mcp-local up --build -d
+docker compose -f docker-compose.mcp-local.yml -p fridge-mcp-local up --build -d --wait
 ```
 
 Open **http://127.0.0.1:18080**, then connect your CLI to

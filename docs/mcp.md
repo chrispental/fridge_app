@@ -5,11 +5,14 @@ Fridge Chef has an **optional MCP resource server** at `/mcp`, built with standa
 both pinned in `backend/requirements.txt`. It uses stateless Streamable HTTP and
 exposes exactly five tools. MCP is disabled by default.
 
-- **Try it on your own computer:** the standalone local stack below has an isolated
-  SQLite kitchen, no login, and no OAuth or API keys to set up.
-- **Use a real cloud kitchen:** retain `MCP_MODE=remote` (the default) and follow the
-  [full authenticated setup](#remote-cloud-setup) below. Invalid remote settings fail
-  closed; they never fall back to unauthenticated local access.
+| If you want to… | Start here | What to expect |
+| --- | --- | --- |
+| Try the five tools on your own computer | [Local quickstart](#simplest-local-quickstart) | Isolated SQLite kitchen, no accounts or API keys. Use a CLI on the same trusted host. |
+| Connect a CLI to a real cloud kitchen | [Remote cloud setup](#remote-cloud-setup) | Supabase for the app; separate OAuth for MCP, with HTTPS and explicit user/client grants. |
+| See what the tools can and cannot change | [Tool reference](#what-you-can-do) and [shopping approval](#local-shopping-still-needs-review) | Preview does not write to the shopping list. The app must approve the exact changes, then the CLI imports them. |
+
+Remote is the default **mode**, not an enabled service. `MCP_ENABLED` is `false`
+by default. Invalid remote configuration never falls back to local access.
 
 ## Simplest local quickstart
 
@@ -17,7 +20,7 @@ Use a trusted local Docker host and a CLI running on that same computer. From th
 repository root, with Docker and Docker Compose installed:
 
 ```sh
-docker compose -f docker-compose.mcp-local.yml -p fridge-mcp-local up --build -d
+docker compose -f docker-compose.mcp-local.yml -p fridge-mcp-local up --build -d --wait
 docker compose -f docker-compose.mcp-local.yml -p fridge-mcp-local ps
 ```
 
@@ -64,34 +67,42 @@ codex mcp add fridge-local --url http://127.0.0.1:18080/mcp
 codex mcp get fridge-local
 ```
 
-**OpenCode:** merge this entry into your existing `opencode.json` or `opencode.jsonc`,
-preserving other settings:
+**OpenCode V2:** merge this into your existing `opencode.json` or
+`opencode.jsonc`, preserving other settings:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "fridge-local": {
-      "type": "remote",
-      "url": "http://127.0.0.1:18080/mcp",
-      "oauth": false,
-      "enabled": true
+    "servers": {
+      "fridge-local": {
+        "type": "remote",
+        "url": "http://127.0.0.1:18080/mcp",
+        "oauth": false
+      }
     }
   }
 }
 ```
 
-Then run `opencode mcp list`. OpenCode's `remote` type means an HTTP connection,
-even when the server is on this computer; its `local` type is for stdio commands.
-These settings follow the official [Claude Code](https://code.claude.com/docs/en/mcp),
-[Codex](https://developers.openai.com/codex/mcp), and
-[OpenCode](https://opencode.ai/docs/mcp-servers/#disabling-oauth) docs, checked on
-2026-10-12. Configuration examples do not certify an untested client release.
+Run `opencode mcp list`. Here `remote` means Streamable HTTP, even for
+loopback; `local` means the client starts a stdio process. Older OpenCode 1.x
+uses server names directly under `mcp`, not under `mcp.servers`; use the syntax
+for your installed major version.
 
-Ask the client: “Use fridge-local to list my inventory, then search my saved
-recipes.” It should discover the five tools in the next section. All local CLI
-connections share the same single kitchen and local client identity; there is no
-per-client OAuth scope or identity boundary in this mode.
+The [Claude Code](https://code.claude.com/docs/en/mcp),
+[Codex](https://developers.openai.com/codex/mcp), and
+[OpenCode V2](https://opencode.ai/docs/mcp-servers/) configuration docs were
+checked on 2026-12-08. These examples do not certify a client release.
+
+After registering the CLI, open a new session and ask it to list inventory with
+`fridge-local`. An empty inventory is a valid first result. To check the data
+path, add one item in the app and ask again; it should appear without a login or
+an AI API key. To check shopping imports, use a ready plan and follow the approval
+steps below. An empty kitchen cannot run the plan-dependent tools yet.
+
+All local CLI connections share the same kitchen and local client identity;
+there is no per-client OAuth scope or identity boundary in this mode.
 
 ### Local shopping still needs review
 
@@ -391,9 +402,8 @@ client/backend networks before attempting login.
 
 ## 5. Connect a CLI
 
-Use a current official client release supporting the shown settings. The examples
-were checked against official docs on 2026-10-12 and, for Codex 0.162.1/OpenCode
-1.19.0, their released source. This is **configuration verification, not live OAuth
+Use an official client release supporting the shown settings. The Codex scope
+flag was checked in 0.162.1 source; OpenCode examples use the V2 docs. This is **configuration verification, not live OAuth
 interoperability certification**. Keep a record of the client version used for
 your acceptance test. If your version rejects a key/flag, upgrade through that
 client's official distribution; do not silently omit the client ID or scope.
@@ -405,7 +415,9 @@ provider would still need a verified exact-ID grant here.
 
 ### Claude Code
 
-Register `http://localhost:8765/callback` in that Auth0 Native application, then:
+Use the callback URI for the installed Claude Code release in that Auth0 Native
+application. Keep the hostname, port and path exact; if uncertain, inspect the
+redirect URI shown during a staging login before registering it.
 
 ```sh
 claude --version
@@ -459,23 +471,26 @@ grant remains the authorization ceiling regardless of discovery/client defaults.
 [released CLI flags](https://github.com/openai/codex/blob/rust-v0.162.1/codex-rs/cli/src/mcp_cmd.rs),
 [callback behavior](https://github.com/openai/codex/blob/rust-v0.162.1/codex-rs/rmcp-client/src/oauth_callback.rs))
 
-### OpenCode
+### OpenCode V2
 
-Register `http://127.0.0.1:19876/mcp/oauth/callback` in the OpenCode Auth0
-application. Merge this into your OpenCode configuration without replacing other
-settings (project `opencode.json`, or your existing user configuration):
+In that Auth0 Native application, allow the exact loopback callback you configure.
+This example uses `http://127.0.0.1:19876/callback`. Merge the following into your
+OpenCode configuration without replacing other server entries:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "fridge": {
-      "type": "remote",
-      "url": "https://fridge.example.com/mcp",
-      "oauth": {
-        "clientId": "example-opencode-client-id",
-        "scope": "fridge:read",
-        "callbackPort": 19876
+    "servers": {
+      "fridge": {
+        "type": "remote",
+        "url": "https://fridge.example.com/mcp",
+        "oauth": {
+          "client_id": "example-opencode-client-id",
+          "scope": "fridge:read",
+          "callback_port": 19876,
+          "redirect_uri": "http://127.0.0.1:19876/callback"
+        }
       }
     }
   }
@@ -488,14 +503,13 @@ opencode mcp auth fridge
 opencode mcp list
 ```
 
-Use `scope: "fridge:read fridge:shopping"` for shopping and reauthenticate.
-`scope` is singular here; Claude Code's `scopes` key is different. OpenCode 1.19.0's
-released schema/provider confirm the callback port and URL shown. No client
-secret is needed. `opencode mcp debug fridge` helps diagnose discovery failures;
-review its output privately before sharing any logs.
-([OpenCode MCP](https://opencode.ai/docs/mcp-servers/),
-[released schema](https://github.com/anomalyco/opencode/blob/v1.19.0/packages/core/src/v1/config/mcp.ts),
-[released OAuth provider](https://github.com/anomalyco/opencode/blob/v1.19.0/packages/opencode/src/mcp/oauth-provider.ts))
+Use `scope: "fridge:read fridge:shopping"` after updating the grant, then
+reauthenticate. Do not add a client secret to this public client. If you
+intentionally stay on OpenCode 1.x, use that version’s schema and exact callback;
+do not mix its camelCase fields and legacy callback path into the V2 example.
+Compare the issued token to the [required token contract](#required-token-contract)
+before assuming your provider issued the right audience and scopes.
+See [OpenCode V2 MCP configuration](https://opencode.ai/docs/mcp-servers/).
 
 ## 6. Use the tools and approve shopping
 
@@ -694,8 +708,9 @@ smoke and MCP concurrency tests; those database tests are destructive. CI covers
 unit tests, disposable PostgreSQL migrations/smoke, frontend checks and builds. The
 `local-mcp-browser` CI job is configured to build the standalone local stack and
 run Chromium checks in Docker against a synthetic kitchen, including desktop/mobile
-and light/dark views, with screenshots uploaded for inspection. A configured job
-is not a passing result; inspect the checks on the exact PR commit.
+and light/dark views, with screenshots uploaded for inspection. Inspect [PR #61’s checks](https://github.com/chrispental/fridge_app/pull/61/checks)
+on the exact commit before relying on a result. Passing local-mode CI is not
+approval to turn on remote MCP.
 Generated test tokens/keys are synthetic, not live provider credentials. For local
 MCP, verify discovery and all five tools against the isolated Docker stack, denial
 of browser-origin MCP requests, and preview → human approval → import → same-ID
